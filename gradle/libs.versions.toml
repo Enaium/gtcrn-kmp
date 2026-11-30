@@ -1,0 +1,32 @@
+[versions]
+kotlin = "2.4.21"
+agp = "9.5.3"
+junit = "5.11.0"
+junit-platform = "1.11.0"
+maven-publish = "0.37.0"
+embedresource = "1.0.0"
+# 1.0.5 is the newest onnxruntime-kmp release that still publishes the js and
+# wasmJs variants; later releases ship desktop, Android and native only.
+onnxruntime-kmp = "1.0.5-fixed.1.31.0"
+imgui-kmp = "1.0.17-fixed.1.93.0"
+sdl-kmp = "1.0.14-fixed.3.4.18"
+audio-io-kmp = "1.1.1"
+coroutines = "1.11.0"
+kotlinx-browser = "0.6.1"
+
+[plugins]
+kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
+android-kmp-library = { id = "com.android.kotlin.multiplatform.library", version.ref = "agp" }
+maven-publish = { id = "com.vanniktech.maven.publish", version.ref = "maven-publish" }
+embedresource = { id = "cn.enaium.embedresource", version.ref = "embedresource" }
+
+[libraries]
+kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotlin" }
+kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
+junit-jupiter = { group = "org.junit.jupiter", name = "junit-jupiter", version.ref = "junit" }
+junit-platform-launcher = { group = "org.junit.platform", name = "junit-platform-launcher", version.ref = "junit-platform" }
+onnxruntime-kmp = { module = "cn.enaium.onnxruntime:onnxruntime-kmp", version.ref = "onnxruntime-kmp" }
+imgui-kmp = { module = "cn.enaium.imgui:imgui-kmp", version.ref = "imgui-kmp" }
+sdl-kmp = { module = "cn.enaium.sdl:sdl-kmp", version.ref = "sdl-kmp" }
+audio-io-kmp = { module = "cn.enaium.audio:audio-io-kmp", version.ref = "audio-io-kmp" }
+kotlinx-browser = { module = "org.jetbrains.kotlinx:kotlinx-browser", version.ref = "kotlinx-browser" }

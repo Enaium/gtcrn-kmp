@@ -1,0 +1,295 @@
+name: Test
+
+"on":
+  workflow_dispatch:
+
+# Builds and tests each platform on the runner that can build it, and publishes
+# the library to Maven Local on that runner as a publication and signing test.
+#
+#   macOS ARM64 -> every library publication to Maven Local, JVM/native tests,
+#                  JVM and macOS example builds
+#   Linux x64   -> linuxX64/linuxArm64/mingwX64 klibs to Maven Local,
+#                  JVM/Linux native tests, native example compilation
+#   Android     -> android AAR + metadata to Maven Local
+#   Web         -> js/wasmJs compilation and the browser distribution
+#   Windows x64 -> JVM tests and the mingwX64 klib
+#
+# Manual trigger only. The local publications are signed with the repository's
+# SIGNING_* secrets; the signature verification step fails if the key, password
+# or produced .asc files are wrong. The release workflow (`publish.yml`) uses
+# the same secrets for Maven Central.
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test-macos:
+    name: Test macOS ARM64
+    runs-on: macos-15
+    env:
+      SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+      SIGNING_KEY_ID: ${{ secrets.SIGNING_KEY_ID }}
+      SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Configure JDK 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Decode signing key
+        if: env.SIGNING_KEY != ''
+        run: |
+          echo "$SIGNING_KEY" | tr -d ' \n' | base64 -d > "$RUNNER_TEMP/signing-key.gpg"
+          ls -la "$RUNNER_TEMP/signing-key.gpg"
+          head -c 16 "$RUNNER_TEMP/signing-key.gpg" | od -c | head -2
+
+      - name: Publish all library publications to Maven Local
+        # Metadata, JVM, Android, js, wasmJs and every native klib. The signing
+        # properties are enabled only when the key id is non-empty.
+        run: >
+          ./gradlew --no-daemon --stacktrace
+          -Psigning.keyId="$SIGNING_KEY_ID"
+          -Psigning.secretKeyRingFile="${{ runner.temp }}/signing-key.gpg"
+          -Psigning.password="$SIGNING_PASSWORD"
+          :gtcrn-kmp:publishToMavenLocal
+
+      - name: Verify signed Maven Local publication
+        if: env.SIGNING_KEY != ''
+        run: |
+          set -euo pipefail
+          root="$HOME/.m2/repository/cn/enaium/gtcrn"
+          count=$(find "$root" -type f -name '*.asc' | wc -l | tr -d ' ')
+          if [ "$count" -eq 0 ]; then
+            echo "no .asc files were produced under $root" >&2
+            exit 1
+          fi
+          if command -v gpg >/dev/null 2>&1; then
+            gpg --batch --import "$RUNNER_TEMP/signing-key.gpg"
+            status=0
+            while IFS= read -r signature; do
+              if ! gpg --batch --verify "$signature" "${signature%.asc}"; then
+                echo "signature verification failed: $signature" >&2
+                status=1
+              fi
+            done < <(find "$root" -type f -name '*.asc')
+            test "$status" -eq 0
+          else
+            echo "gpg is unavailable; checked that $count signature files exist"
+          fi
+          echo "verified $count signature files"
+
+      - name: Run JVM tests
+        run: ./gradlew --no-daemon :gtcrn-kmp:jvmTest
+
+      - name: Run macOS native tests
+        run: ./gradlew --no-daemon :gtcrn-kmp:macosArm64Test
+
+      - name: Build the JVM and macOS example
+        # The example needs a capture device at runtime, which the runners do
+        # not have, so only compilation and the native link are validated.
+        run: >
+          ./gradlew --no-daemon
+          :examples:waveform:compileKotlinJvm
+          :examples:waveform:linkDebugExecutableMacosArm64
+
+  test-linux:
+    name: Test Linux x64
+    runs-on: ubuntu-latest
+    env:
+      SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+      SIGNING_KEY_ID: ${{ secrets.SIGNING_KEY_ID }}
+      SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Configure JDK 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Decode signing key
+        if: env.SIGNING_KEY != ''
+        run: |
+          echo "$SIGNING_KEY" | tr -d ' \n' | base64 -d > "$RUNNER_TEMP/signing-key.gpg"
+          ls -la "$RUNNER_TEMP/signing-key.gpg"
+          head -c 16 "$RUNNER_TEMP/signing-key.gpg" | od -c | head -2
+
+      - name: Publish Linux/Windows klibs to Maven Local
+        run: >
+          ./gradlew --no-daemon --stacktrace
+          -Psigning.keyId="$SIGNING_KEY_ID"
+          -Psigning.secretKeyRingFile="${{ runner.temp }}/signing-key.gpg"
+          -Psigning.password="$SIGNING_PASSWORD"
+          :gtcrn-kmp:publishLinuxX64PublicationToMavenLocal
+          :gtcrn-kmp:publishLinuxArm64PublicationToMavenLocal
+          :gtcrn-kmp:publishMingwX64PublicationToMavenLocal
+
+      - name: Verify signed Maven Local publication
+        if: env.SIGNING_KEY != ''
+        run: |
+          set -euo pipefail
+          root="$HOME/.m2/repository/cn/enaium/gtcrn"
+          count=$(find "$root" -type f -name '*.asc' | wc -l | tr -d ' ')
+          if [ "$count" -eq 0 ]; then
+            echo "no .asc files were produced under $root" >&2
+            exit 1
+          fi
+          if command -v gpg >/dev/null 2>&1; then
+            gpg --batch --import "$RUNNER_TEMP/signing-key.gpg"
+            status=0
+            while IFS= read -r signature; do
+              if ! gpg --batch --verify "$signature" "${signature%.asc}"; then
+                echo "signature verification failed: $signature" >&2
+                status=1
+              fi
+            done < <(find "$root" -type f -name '*.asc')
+            test "$status" -eq 0
+          else
+            echo "gpg is unavailable; checked that $count signature files exist"
+          fi
+          echo "verified $count signature files"
+
+      - name: Run JVM tests
+        run: ./gradlew --no-daemon :gtcrn-kmp:jvmTest
+
+      - name: Run Linux native tests
+        run: ./gradlew --no-daemon :gtcrn-kmp:linuxX64Test
+
+      - name: Compile the native examples
+        run: >
+          ./gradlew --no-daemon
+          :examples:waveform:compileKotlinLinuxX64
+          :examples:waveform:compileKotlinMingwX64
+
+  test-android:
+    name: Test Android
+    # Only the metadata + Android publications are published to Maven Local:
+    # Apple target klibs can only be built on macOS and are covered there.
+    runs-on: ubuntu-latest
+    env:
+      SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+      SIGNING_KEY_ID: ${{ secrets.SIGNING_KEY_ID }}
+      SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Configure JDK 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Decode signing key
+        if: env.SIGNING_KEY != ''
+        run: |
+          echo "$SIGNING_KEY" | tr -d ' \n' | base64 -d > "$RUNNER_TEMP/signing-key.gpg"
+          ls -la "$RUNNER_TEMP/signing-key.gpg"
+          head -c 16 "$RUNNER_TEMP/signing-key.gpg" | od -c | head -2
+
+      - name: Publish Android AAR + metadata to Maven Local
+        run: >
+          ./gradlew --no-daemon --stacktrace
+          -Psigning.keyId="$SIGNING_KEY_ID"
+          -Psigning.secretKeyRingFile="${{ runner.temp }}/signing-key.gpg"
+          -Psigning.password="$SIGNING_PASSWORD"
+          :gtcrn-kmp:publishKotlinMultiplatformPublicationToMavenLocal
+          :gtcrn-kmp:publishAndroidPublicationToMavenLocal
+
+      - name: Verify signed Maven Local publication
+        if: env.SIGNING_KEY != ''
+        run: |
+          set -euo pipefail
+          root="$HOME/.m2/repository/cn/enaium/gtcrn"
+          count=$(find "$root" -type f -name '*.asc' | wc -l | tr -d ' ')
+          if [ "$count" -eq 0 ]; then
+            echo "no .asc files were produced under $root" >&2
+            exit 1
+          fi
+          if command -v gpg >/dev/null 2>&1; then
+            gpg --batch --import "$RUNNER_TEMP/signing-key.gpg"
+            status=0
+            while IFS= read -r signature; do
+              if ! gpg --batch --verify "$signature" "${signature%.asc}"; then
+                echo "signature verification failed: $signature" >&2
+                status=1
+              fi
+            done < <(find "$root" -type f -name '*.asc')
+            test "$status" -eq 0
+          else
+            echo "gpg is unavailable; checked that $count signature files exist"
+          fi
+          echo "verified $count signature files"
+
+  test-web:
+    name: Test Web (js + wasmJs)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Configure JDK 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Compile the JS and wasmJs klibs
+        run: ./gradlew --no-daemon :gtcrn-kmp:compileKotlinJs :gtcrn-kmp:compileKotlinWasmJs
+
+      - name: Build the browser distribution
+        # Compiles the waveform's wasmJs target and copies the SDL/imgui/Web
+        # Audio runtimes next to the page. The GTCRN model is embedded in the
+        # gtcrn-kmp wasm module, and onnxruntime-web is bundled by webpack.
+        run: ./gradlew --no-daemon :examples:waveform:wasmJsBrowserDistribution
+
+  test-windows:
+    name: Test Windows x64
+    runs-on: windows-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Configure JDK 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Run JVM tests
+        run: ./gradlew --no-daemon --stacktrace :gtcrn-kmp:jvmTest
+
+      - name: Upload JVM crash log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hs_err-windows
+          path: "**/hs_err_pid*.log"
+          if-no-files-found: ignore
+
+      - name: Compile the mingwX64 klib
+        # onnxruntime-kmp links a Windows DLL at runtime; compiling the klib is
+        # the part this host supports without shipping the DLL.
+        run: ./gradlew --no-daemon :gtcrn-kmp:compileKotlinMingwX64

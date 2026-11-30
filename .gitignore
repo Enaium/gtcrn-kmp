@@ -1,0 +1,17 @@
+.gradle
+build/
+!gradle/wrapper/gradle-wrapper.jar
+
+### IntelliJ IDEA ###
+.idea/
+*.iml
+out/
+
+### Kotlin ###
+.kotlin
+
+### Android ###
+local.properties
+
+### macOS ###
+.DS_Store
