@@ -174,7 +174,19 @@ object ImGuiSdlApp {
                     // on Android, none on desktop - and at the display's pixel
                     // density on top of that, so a 2712 px phone gets touch sized
                     // text and a Retina screen crisp glyphs.
-                    val fonts = ImGui.getIO().fonts
+                    //
+                    // ImGui 1.93 selects the default font from the expected
+                    // context font size (style size * DPI scales *
+                    // DisplayFramebufferScale) and warns if that heuristic
+                    // changes after the atlas was built. The SDL backend fills
+                    // those IO fields on the first frame, so seed them here,
+                    // before adding the font; otherwise the web/Retina build
+                    // changes the heuristic between load and frame 1.
+                    val io = ImGui.getIO()
+                    val logical = window.size
+                    io.displaySize = ImVec2(logical.x.toFloat(), logical.y.toFloat())
+                    io.displayFramebufferScale = platform.framebufferScale
+                    val fonts = io.fonts
                     val density = maxOf(platform.framebufferScale.x, platform.framebufferScale.y, 1f)
                     fonts.addFontDefault(
                         ImFontConfig(

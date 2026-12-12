@@ -8,7 +8,7 @@ embedresource = "1.0.0"
 # 1.0.5 is the newest onnxruntime-kmp release that still publishes the js and
 # wasmJs variants; later releases ship desktop, Android and native only.
 onnxruntime-kmp = "1.0.5-fixed.1.31.0"
-imgui-kmp = "1.0.17-fixed.1.93.0"
+imgui-kmp = "1.0.19-fixed.1.93.1"
 sdl-kmp = "1.0.14-fixed.3.4.18"
 audio-io-kmp = "1.1.1"
 coroutines = "1.11.0"
