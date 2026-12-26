@@ -7,7 +7,8 @@ name: Publish
 # coordinates are immutable, so each publication is produced by exactly one
 # runner:
 #
-#   macos-15      -> metadata, jvm, android, js, wasmJs, macosArm64, macosX64
+#   macos-15      -> metadata, jvm, android, js, wasmJs, macosArm64, macosX64,
+#                    iosArm64, iosX64, iosSimulatorArm64
 #   ubuntu-latest -> linuxX64, linuxArm64, mingwX64
 #
 # The metadata module redirects to the per-target klib modules, so every target
@@ -25,7 +26,7 @@ name: Publish
 
 jobs:
   publish-macos:
-    name: Publish macOS (metadata + jvm + android + web + Apple klibs)
+    name: Publish macOS (metadata + jvm + android + web + macOS + iOS klibs)
     runs-on: macos-15
     steps:
       - name: Check out repository
@@ -49,7 +50,7 @@ jobs:
       # Per-target publications are used instead of
       # publishAllPublicationsToMavenCentralRepository so Linux/Windows klibs
       # are produced by the Linux runner (see publish-linux).
-      - name: Publish metadata, JVM, Android, web and Apple klibs
+      - name: Publish metadata, JVM, Android, web, macOS and iOS klibs
         run: >
           ./gradlew --no-daemon --stacktrace
           -Psigning.keyId="${{ secrets.SIGNING_KEY_ID }}"
@@ -62,6 +63,9 @@ jobs:
           :gtcrn-kmp:publishWasmJsPublicationToMavenCentralRepository
           :gtcrn-kmp:publishMacosArm64PublicationToMavenCentralRepository
           :gtcrn-kmp:publishMacosX64PublicationToMavenCentralRepository
+          :gtcrn-kmp:publishIosArm64PublicationToMavenCentralRepository
+          :gtcrn-kmp:publishIosX64PublicationToMavenCentralRepository
+          :gtcrn-kmp:publishIosSimulatorArm64PublicationToMavenCentralRepository
           --continue
         env:
           ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.MAVEN_CENTRAL_USERNAME }}

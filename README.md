@@ -16,14 +16,21 @@ convolution/attention/RNN cache plumbing the model needs between hops.
 | JVM | `com.microsoft.onnxruntime:onnxruntime` via onnxruntime-kmp |
 | Android | `onnxruntime-android` AAR via onnxruntime-kmp |
 | macOS arm64 / x64 | ONNX Runtime statically embedded in the klib |
+| iOS arm64 / x64 / simulator arm64 | ONNX Runtime 1.32.0 statically embedded in the klib; apps must target iOS 15.1+ |
 | Linux x64 / arm64 | ONNX Runtime statically embedded in the klib |
 | Windows x64 | ONNX Runtime DLL (ship it next to the executable) |
 | JS (`js`) | `onnxruntime-web`, so the API is `suspend` |
 | Wasm (`wasmJs`) | `onnxruntime-web`, so the API is `suspend` |
 
-sdl-kmp and imgui-kmp currently publish only a `wasmJs` browser variant, so the
-SDL+ImGui example targets `wasmJs`; `gtcrn-kmp` itself also publishes a `js`
-target for callers that provide their own UI.
+The iOS targets are built on onnxruntime-kmp 1.1.0, which embeds the official
+iOS static xcframework and its framework link options in the klib; no extra
+setup is required beyond targeting iOS 15.1 or newer (the runtime's minimum).
+
+audio-io-kmp publishes no iOS variants, so the SDL+ImGui example targets the
+JVM, desktop native and `wasmJs`; iOS apps use `gtcrn-kmp` directly. sdl-kmp and
+imgui-kmp also publish only a `wasmJs` browser variant, so the example has no
+`js` target, while `gtcrn-kmp` itself also publishes a `js` target for callers
+that provide their own UI.
 
 The library code is pure common Kotlin; only onnxruntime-kmp supplies the
 per-platform runtime.
@@ -186,7 +193,9 @@ budget, and can play the denoised signal back. It can also mix synthetic
 white/pink/brown noise into the capture, so the denoiser has something to
 remove in a quiet room.
 
-The same UI runs on the JVM, as a native executable and in the browser. In the
+The same UI runs on the JVM, as a desktop native executable and in the browser.
+It does not target iOS because its audio-io-kmp dependency publishes no iOS
+variants; use the library API from an iOS app or framework instead. In the
 browser the page loop drives one frame per animation frame; audio starts paused
 because an `AudioContext` may only start from a user gesture. Onnxruntime-web
 suspends for real there, so the browser entry point uses a coroutine loop
@@ -227,6 +236,9 @@ GTCRN_KMP_FRAMES=120 SDL_VIDEO_DRIVER=dummy \
 ./gradlew :gtcrn-kmp:jvmTest
 ./gradlew :gtcrn-kmp:compileKotlinJs
 ./gradlew :gtcrn-kmp:compileKotlinMacosArm64   # or the matching host target
+./gradlew :gtcrn-kmp:iosSimulatorArm64Test     # iOS simulator on a macOS host
+./gradlew :gtcrn-kmp:linkDebugTestIosArm64     # device + Intel simulator link check
+./gradlew :gtcrn-kmp:linkDebugTestIosX64
 ./gradlew :examples:waveform:jvmRun
 ./gradlew :examples:waveform:wasmJsBrowserDistribution
 ```
@@ -235,6 +247,7 @@ GTCRN_KMP_FRAMES=120 SDL_VIDEO_DRIVER=dummy \
 
 - FFT round-trip and window-constant-overlap-add checks;
 - a model-free STFT/ISTFT identity test at several chunk sizes;
+- an embedded-model inference smoke test, shared with the native/iOS tests;
 - a golden test against 1 s of audio processed by the official ONNX model with
   ONNX Runtime in Python (`tools/generate_golden.py`), including the exact
   streaming caches;
@@ -258,12 +271,12 @@ unsigned.
 
 GitHub Actions:
 
-- `.github/workflows/test.yml` builds and tests each platform and publishes the
-  library to Maven Local on that runner. Local publications are unsigned and
-  therefore work for pull requests without secrets.
+- `.github/workflows/test.yml` is manual and builds and tests each platform,
+  publishing the library to Maven Local on that runner with the repository's
+  `SIGNING_*` secrets and verifying the generated signatures.
 - `.github/workflows/publish.yml` is manual and publishes the signed artifacts
-  to Maven Central: macOS publishes metadata, JVM, Android, js, wasmJs and the
-  Apple klibs; Linux publishes linuxX64, linuxArm64 and mingwX64.
+  to Maven Central: macOS publishes metadata, JVM, Android, js, wasmJs, macOS
+  and iOS klibs; Linux publishes linuxX64, linuxArm64 and mingwX64.
 
 The release workflow expects `MAVEN_CENTRAL_USERNAME`,
 `MAVEN_CENTRAL_PASSWORD`, `SIGNING_KEY` (base64 PGP secret key ring),

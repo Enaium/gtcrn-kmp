@@ -6,8 +6,9 @@ name: Test
 # Builds and tests each platform on the runner that can build it, and publishes
 # the library to Maven Local on that runner as a publication and signing test.
 #
-#   macOS ARM64 -> every library publication to Maven Local, JVM/native tests,
-#                  JVM and macOS example builds
+#   macOS ARM64 -> every library publication to Maven Local, JVM + macOS + iOS
+#                  simulator tests, iOS device/Intel link checks, JVM and macOS
+#                  example builds
 #   Linux x64   -> linuxX64/linuxArm64/mingwX64 klibs to Maven Local,
 #                  JVM/Linux native tests, native example compilation
 #   Android     -> android AAR + metadata to Maven Local
@@ -91,6 +92,17 @@ jobs:
 
       - name: Run macOS native tests
         run: ./gradlew --no-daemon :gtcrn-kmp:macosArm64Test
+
+      - name: Run iOS simulator tests
+        run: ./gradlew --no-daemon :gtcrn-kmp:iosSimulatorArm64Test
+
+      - name: Link iOS device and Intel simulator test binaries
+        # The simulator test above runs the model; these link the device and
+        # Intel simulator slices without needing matching hardware.
+        run: >
+          ./gradlew --no-daemon
+          :gtcrn-kmp:linkDebugTestIosArm64
+          :gtcrn-kmp:linkDebugTestIosX64
 
       - name: Build the JVM and macOS example
         # The example needs a capture device at runtime, which the runners do

@@ -56,6 +56,14 @@ kotlin {
     macosArm64()
     macosX64()
 
+    // onnxruntime-kmp 1.1.0 embeds the official iOS static xcframework and
+    // links its frameworks, so these targets only need the dependency. The
+    // prebuilt runtime uses iOS 15.1 APIs; apps consuming the klib must target
+    // iOS 15.1 or newer.
+    iosArm64()
+    iosX64()
+    iosSimulatorArm64()
+
     linuxX64()
     linuxArm64()
 
