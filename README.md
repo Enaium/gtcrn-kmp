@@ -28,9 +28,9 @@ setup is required beyond targeting iOS 15.1 or newer (the runtime's minimum).
 
 audio-io-kmp publishes no iOS variants, so the SDL+ImGui example targets the
 JVM, desktop native and `wasmJs`; iOS apps use `gtcrn-kmp` directly. sdl-kmp and
-imgui-kmp also publish only a `wasmJs` browser variant, so the example has no
-`js` target, while `gtcrn-kmp` itself also publishes a `js` target for callers
-that provide their own UI.
+imgui-kmp publish no Kotlin/JS variant (only `wasmJs` for the browser), so the
+example has no `js` target, while `gtcrn-kmp` itself also publishes a `js`
+target for callers that provide their own UI.
 
 The library code is pure common Kotlin; only onnxruntime-kmp supplies the
 per-platform runtime.

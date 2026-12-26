@@ -86,30 +86,35 @@ kotlin {
 // Emscripten modules that the page loads first and audio-io-kmp's glue installs
 // the audioIo_* functions. The npm packages are installed by the JS toolchain;
 // the ONNX model itself is compiled into the gtcrn-kmp wasm module.
+// The JS plugin's npm workspace layout moves the packages around, so resolve
+// the runtime files by name instead of a fixed path. Declaring them as inputs
+// makes Gradle re-copy when an npm dependency version changes.
+val wasmRuntimeFiles = rootProject.fileTree(rootProject.layout.buildDirectory.dir("wasm")) {
+    include("**/node_modules/@enaium/sdl-kmp/sdl_kmp_glue.js")
+    include("**/node_modules/@enaium/sdl-kmp/sdl_wasm.js")
+    include("**/node_modules/@enaium/sdl-kmp/sdl_wasm.wasm")
+    include("**/node_modules/@enaium/imgui-kmp/imgui_kmp_glue.js")
+    include("**/node_modules/@enaium/imgui-kmp/imgui_kmp_exports.js")
+    include("**/node_modules/@enaium/imgui-kmp/imgui_wasm.js")
+    include("**/node_modules/@enaium/imgui-kmp/imgui_wasm.wasm")
+    include("**/node_modules/@enaium/audio-io-kmp/audio-io-kmp-web.js")
+}
+
 val copyWasmAssets by tasks.registering {
     description = "Copies the SDL, imgui and audio runtimes next to the page."
     dependsOn(":kotlinWasmNpmInstall")
+    inputs.files(wasmRuntimeFiles).withPropertyName("runtimeFiles").optional()
+    inputs.property("sdlKmpVersion", libs.versions.sdl.kmp)
+    inputs.property("imguiKmpVersion", libs.versions.imgui.kmp)
+    inputs.property("audioIoKmpVersion", libs.versions.audio.io.kmp)
     val output = layout.buildDirectory.dir("generated/wasmResources")
     outputs.dir(output)
     doLast {
         val dir = output.get().asFile
         dir.deleteRecursively()
         dir.mkdirs()
-
-        // The JS plugin's npm workspace layout moves the packages around, so
-        // resolve the runtime files by name instead of a fixed path.
-        val packages = rootProject.fileTree(rootProject.layout.buildDirectory.dir("wasm")) {
-            include("**/node_modules/@enaium/sdl-kmp/sdl_kmp_glue.js")
-            include("**/node_modules/@enaium/sdl-kmp/sdl_wasm.js")
-            include("**/node_modules/@enaium/sdl-kmp/sdl_wasm.wasm")
-            include("**/node_modules/@enaium/imgui-kmp/imgui_kmp_glue.js")
-            include("**/node_modules/@enaium/imgui-kmp/imgui_kmp_exports.js")
-            include("**/node_modules/@enaium/imgui-kmp/imgui_wasm.js")
-            include("**/node_modules/@enaium/imgui-kmp/imgui_wasm.wasm")
-            include("**/node_modules/@enaium/audio-io-kmp/audio-io-kmp-web.js")
-        }
         copy {
-            from(packages.files.groupBy { it.name }.map { it.value.first() })
+            from(wasmRuntimeFiles.files.groupBy { it.name }.map { it.value.first() })
             into(dir)
         }
     }
