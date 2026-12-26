@@ -76,14 +76,17 @@ kotlin {
                 implementation(npm("@enaium/sdl-kmp", libs.versions.sdl.kmp.get()))
                 implementation(npm("@enaium/imgui-kmp", libs.versions.imgui.kmp.get()))
                 implementation(npm("@enaium/audio-io-kmp", libs.versions.audio.io.kmp.get()))
+                // The embedded GTCRN model is zstd-compressed; the runtime
+                // decodes it through this package, initialized by index.html.
+                implementation(npm("@enaium/zstd-kmp", libs.versions.zstd.kmp.get()))
             }
         }
     }
 }
 
 // ==================== Browser assets ====================
-// The Kotlin/Wasm module carries the bindings; SDL3 and Dear ImGui are
-// Emscripten modules that the page loads first and audio-io-kmp's glue installs
+// The Kotlin/Wasm module carries the bindings; SDL3, Dear ImGui and zstd are
+// Emscripten modules that the page loads first, and audio-io-kmp's glue installs
 // the audioIo_* functions. The npm packages are installed by the JS toolchain;
 // the ONNX model itself is compiled into the gtcrn-kmp wasm module.
 // The JS plugin's npm workspace layout moves the packages around, so resolve
@@ -98,15 +101,19 @@ val wasmRuntimeFiles = rootProject.fileTree(rootProject.layout.buildDirectory.di
     include("**/node_modules/@enaium/imgui-kmp/imgui_wasm.js")
     include("**/node_modules/@enaium/imgui-kmp/imgui_wasm.wasm")
     include("**/node_modules/@enaium/audio-io-kmp/audio-io-kmp-web.js")
+    include("**/node_modules/@enaium/zstd-kmp/zstd_kmp_glue.js")
+    include("**/node_modules/@enaium/zstd-kmp/zstd_wasm.js")
+    include("**/node_modules/@enaium/zstd-kmp/zstd_wasm.wasm")
 }
 
 val copyWasmAssets by tasks.registering {
-    description = "Copies the SDL, imgui and audio runtimes next to the page."
+    description = "Copies the SDL, imgui, audio and zstd runtimes next to the page."
     dependsOn(":kotlinWasmNpmInstall")
     inputs.files(wasmRuntimeFiles).withPropertyName("runtimeFiles").optional()
     inputs.property("sdlKmpVersion", libs.versions.sdl.kmp)
     inputs.property("imguiKmpVersion", libs.versions.imgui.kmp)
     inputs.property("audioIoKmpVersion", libs.versions.audio.io.kmp)
+    inputs.property("zstdKmpVersion", libs.versions.zstd.kmp)
     val output = layout.buildDirectory.dir("generated/wasmResources")
     outputs.dir(output)
     doLast {

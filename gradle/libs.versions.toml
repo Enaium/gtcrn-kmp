@@ -11,6 +11,9 @@ onnxruntime-kmp = "1.1.0-fixed.1.32.0"
 imgui-kmp = "1.0.19-fixed.1.93.1"
 sdl-kmp = "1.0.18-fixed.3.4.22"
 audio-io-kmp = "1.1.1"
+# Matches the zstd-kmp version that embed-resource-runtime 1.1.1 depends on;
+# the web host initializes this npm package before the app starts.
+zstd-kmp = "1.0.2-fixed.1.6.0"
 coroutines = "1.11.0"
 kotlinx-browser = "0.6.1"
 

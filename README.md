@@ -64,10 +64,23 @@ different model, use `createGtcrn(path)` or `createGtcrn(bytes)`; the embedded
 one is only the default.
 
 The model and the GTCRN sources are MIT licensed by Rong Xiaobin; see
-`models/LICENSE-GTCRN`. The embedded bytes are stored uncompressed on purpose:
-the plugin's default zstd compression needs `@enaium/zstd-kmp` loaded and
-initialized before a web app starts, and storing the model as-is keeps every
-target free of that setup and of the zstd decoder.
+`models/LICENSE-GTCRN`. The embedded bytes are zstd-compressed by the plugin
+(about 113 KB instead of 535 KB) and decoded on first use through `zstd-kmp`.
+JVM, Android and native targets need no setup; on `js`/`wasmJs` the host page
+must depend on `@enaium/zstd-kmp` (`1.0.2-fixed.1.6.0`) and initialize it
+before the app starts:
+
+```html
+<script type="module">
+    import { initZstdKmp } from './zstd_kmp_glue.js';
+
+    await initZstdKmp();
+    await import('./my-kotlin-app.mjs');
+</script>
+```
+
+On the JVM, Android and native targets `zstd-kmp` ships its JNI/static runtime
+transitively, so only web hosts need that npm package.
 
 The expected interface (validated when the session is created):
 
@@ -217,11 +230,12 @@ python3 -m http.server 8123 \
   --directory examples/waveform/build/dist/wasmJs/productionExecutable
 ```
 
-The browser build stages the SDL/imgui Emscripten modules and the
+The browser build stages the SDL/imgui/zstd Emscripten modules and the
 `audio-io-kmp` Web Audio glue next to the page; the GTCRN model is already
 inside the `gtcrn-kmp` wasm module, and webpack bundles `onnxruntime-web` and its
-wasm runtime. A `js` example is not provided because sdl-kmp/imgui-kmp do not
-publish Kotlin/JS variants.
+wasm runtime. The page initializes `zstd-kmp` before importing the Kotlin/Wasm
+module because the embedded model is zstd-compressed. A `js` example is not
+provided because sdl-kmp/imgui-kmp do not publish Kotlin/JS variants.
 
 Headless runs:
 
