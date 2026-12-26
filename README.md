@@ -39,7 +39,7 @@ per-platform runtime.
 
 ```kotlin
 commonMain.dependencies {
-    implementation("cn.enaium.gtcrn:gtcrn-kmp:1.0.1")
+    implementation("cn.enaium.gtcrn:gtcrn-kmp:1.0.2")
 }
 ```
 

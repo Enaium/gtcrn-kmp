@@ -8,7 +8,7 @@ plugins {
 }
 
 group = "cn.enaium.gtcrn"
-version = "1.0.1"
+version = "1.0.2"
 
 kotlin {
     // ==================== JVM ====================

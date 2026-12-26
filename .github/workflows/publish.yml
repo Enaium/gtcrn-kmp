@@ -14,7 +14,7 @@ name: Publish
 # The metadata module redirects to the per-target klib modules, so every target
 # has to be published before consumers can resolve the artifact.
 #
-# Trigger: run manually from the Actions tab. The version is 1.0.1 in
+# Trigger: run manually from the Actions tab. The version is 1.0.2 in
 # `gtcrn-kmp/build.gradle.kts`.
 #
 # Required repository secrets (Settings -> Secrets and variables -> Actions):
