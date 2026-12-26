@@ -46,7 +46,7 @@ commonMain.dependencies {
 ## Model
 
 The official streaming model is **embedded in the library artifact** by the
-[`cn.enaium.embedresource`](https://github.com/Enaium/embed-resource) plugin:
+[`cn.enaium.embedresource`](https://github.com/Enaium/embed-resource-kmp) plugin:
 `gtcrn-kmp/src/commonMain/resources/gtcrn_simple.onnx` becomes Base64 strings in
 the generated `cn.enaium.gtcrn.model.Resources` facade, so `createGtcrn()`
 works without a file system, classpath or platform asset lookup on every
@@ -64,9 +64,10 @@ different model, use `createGtcrn(path)` or `createGtcrn(bytes)`; the embedded
 one is only the default.
 
 The model and the GTCRN sources are MIT licensed by Rong Xiaobin; see
-`models/LICENSE-GTCRN`. The embedded bytes are stored uncompressed: the runtime's
-pure Kotlin inflater rejects the plugin's zlib stream for a payload this size
-when consumed from a Kotlin/Native klib.
+`models/LICENSE-GTCRN`. The embedded bytes are stored uncompressed on purpose:
+the plugin's default zstd compression needs `@enaium/zstd-kmp` loaded and
+initialized before a web app starts, and storing the model as-is keeps every
+target free of that setup and of the zstd decoder.
 
 The expected interface (validated when the session is created):
 

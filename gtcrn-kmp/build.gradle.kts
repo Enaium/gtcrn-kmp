@@ -102,11 +102,10 @@ kotlin {
 // model from a file system, a classpath or a platform bundle.
 embedres {
     packageName.set("cn.enaium.gtcrn.model")
-    // Uncompressed on purpose: the runtime's pure Kotlin inflater (the one the
-    // Kotlin/Native klib uses) rejects the plugin's zlib stream for a payload
-    // this size when consumed from a klib. The JVM target would not hit it, but
-    // storing the bytes as they are works on every target and the model is
-    // embedded anyway.
+    // Uncompressed on purpose: compression defaults to zstd, whose web runtime
+    // needs @enaium/zstd-kmp loaded and initialized before the app starts.
+    // Storing the model as it is keeps every target, including js/wasmJs,
+    // free of that setup and of the zstd decoder; the model is embedded anyway.
     compression {
         enabled.set(false)
     }

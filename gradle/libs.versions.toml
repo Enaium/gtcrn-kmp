@@ -4,7 +4,7 @@ agp = "9.5.3"
 junit = "5.11.0"
 junit-platform = "1.11.0"
 maven-publish = "0.37.0"
-embedresource = "1.0.0"
+embedresource = "1.1.1"
 # 1.1.0-fixed.1.32.0 adds iOS (arm64/x64/simulator arm64) and keeps the js and
 # wasmJs variants. The later 1.31.x artifacts drop js/wasmJs and iOS.
 onnxruntime-kmp = "1.1.0-fixed.1.32.0"
